@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import oolong.client.R
+import oolong.client.data.link.postLink
 import oolong.client.data.post.ReplyTarget
 import oolong.client.data.settings.SettingKeys
 import oolong.client.data.settings.settingAsState
@@ -226,6 +227,7 @@ fun ThreadRoute(
                 navigator.navigate(ThreadKey(threadId = event.threadId, forumId = event.forumId))
 
             is ThreadEvent.Copy -> copySheets?.show(event.content)
+            is ThreadEvent.CopyPostLink -> TiebaUtil.copyText(context, postLink(state.query.threadId, event.postId, event.subPostId))
             is ThreadEvent.Report -> coroutineScope.launch {
                 TiebaUtil.reportPost(context, navigator, event.postId.toString())
             }
@@ -281,10 +283,10 @@ private fun List<PostContent>.plainText(): String =
  * a list too short yet to bring it to the top. Gives up after a while, as when the page never
  * shows.
  */
-private suspend fun LazyListState.scrollOnceShown(
-    state: Flow<ThreadState>,
+internal suspend fun <S> LazyListState.scrollOnceShown(
+    state: Flow<S>,
     itemsAfter: Int = 0,
-    indexIn: (ThreadState) -> Int?,
+    indexIn: (S) -> Int?,
 ): Boolean = withTimeoutOrNull(SCROLL_WAIT_MILLIS) {
     val index = state.mapNotNull(indexIn).first()
     snapshotFlow { layoutInfo.totalItemsCount }.first { it > index + itemsAfter }

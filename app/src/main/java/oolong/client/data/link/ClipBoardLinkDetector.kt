@@ -90,7 +90,7 @@ object ClipBoardLinkDetector {
         if (stamp == null && seen.getString(SeenKey, null) == key) return
         seen.edit { putString(SeenKey, key) }
         if (unlikelyLink) return
-        val url = UrlPattern.matcher(text).takeIf { it.find() }?.group() ?: return
+        val url = findUrl(text) ?: return
         val link = parseLink(url) ?: return
         // Collected once, not again each time the app comes back, which would offer it again
         loading?.cancel()
@@ -133,7 +133,9 @@ object ClipBoardLinkDetector {
     /** How sure the system must be that a copy holds a link for it to be read. */
     private const val UrlConfidence = 0.5f
 
+    internal fun findUrl(text: String): String? = UrlPattern.matcher(text).takeIf { it.find() }?.group()
+
     private val UrlPattern = Pattern.compile(
-        "((http|https)://)(([a-zA-Z0-9._-]+\\.[a-zA-Z]{2,6})|([0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}))(:[0-9]{1,4})*(/[a-zA-Z0-9&%_./-~-]*)?",
+        "((http|https)://)(([a-zA-Z0-9._-]+\\.[a-zA-Z]{2,6})|([0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}))(:[0-9]{1,4})*(/[a-zA-Z0-9&%_#./-~-]*)?",
     )
 }
