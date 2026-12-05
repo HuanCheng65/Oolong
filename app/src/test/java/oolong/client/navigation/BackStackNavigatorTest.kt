@@ -15,6 +15,44 @@ class BackStackNavigatorTest {
     private fun push(key: Key): Page = Page(key).also { backStack.add(it) }
 
     @Test
+    fun leavingALinkedRootExitsItsWindow() {
+        val page = Page(ThreadKey(1))
+        val stack = NavBackStack<NavKey>(page)
+        var exits = 0
+        val window = BackStackNavigator(stack) { exits++ }
+
+        window.forPage(page).navigateUp()
+
+        assertEquals(1, exits)
+        assertEquals(listOf(ThreadKey(1)), stack.map { it.key })
+    }
+
+    @Test
+    fun globalBackAtALinkedRootExitsItsWindow() {
+        val stack = NavBackStack<NavKey>(Page(ThreadKey(1)))
+        var exits = 0
+        val window = BackStackNavigator(stack) { exits++ }
+
+        window.navigateUp()
+
+        assertEquals(1, exits)
+    }
+
+    @Test
+    fun leavingAPageAboveALinkedRootKeepsTheWindowOpen() {
+        val page = Page(ThreadKey(1))
+        val stack = NavBackStack<NavKey>(page)
+        var exits = 0
+        val window = BackStackNavigator(stack) { exits++ }
+        window.forPage(page).navigate(UserProfileKey(2))
+
+        window.forPage(stack.last() as Page).navigateUp()
+
+        assertEquals(0, exits)
+        assertEquals(listOf(ThreadKey(1)), stack.map { it.key })
+    }
+
+    @Test
     fun aListOpensAPageAboveItself() {
         navigator.forPage(main).navigate(ThreadKey(1))
 

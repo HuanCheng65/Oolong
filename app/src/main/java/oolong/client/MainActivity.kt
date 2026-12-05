@@ -227,7 +227,7 @@ open class MainActivity : AppCompatActivity() {
     /** A page linked to before the pages are shown, which then start with it over the first. */
     private var linkedKey: Key? = null
 
-    /** Whether this window was opened on one page beside the app's own ([NewWindow]). */
+    /** Whether this window holds one page, from an external link or [NewWindow]. */
     protected open val alone: Boolean get() = false
 
     private fun navigate(key: Key) {
@@ -658,7 +658,8 @@ open class MainActivity : AppCompatActivity() {
                         }
                     }
                 }
-                val navigator = remember(backStack) { BackStackNavigator(backStack) }
+                val onExit: () -> Unit = remember { { if (alone) finishAndRemoveTask() } }
+                val navigator = remember(backStack, onExit) { BackStackNavigator(backStack, onExit) }
                 val copySheets = remember { CopySheets() }
                 val now = rememberMinuteClock()
                 CompositionLocalProvider(
@@ -669,7 +670,7 @@ open class MainActivity : AppCompatActivity() {
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         // Around the menus as well as the pages: a page can open out of what a menu previews
-                        PageMorphHost { AppNavDisplay(backStack = backStack) }
+                        PageMorphHost { AppNavDisplay(backStack = backStack, onExit = onExit) }
                         BlockShortcutsHost(blockShortcuts)
                         CopySheetHost(copySheets)
                         AppDialogHost()
@@ -780,10 +781,9 @@ private const val WallpaperRetries = 2
 private const val WallpaperRetryMillis = 800L
 
 /**
- * The app's window opened on one page beside its own ([NewWindow]): the main activity's content,
- * holding that page alone and closing as it is left. An activity of its own, launched afresh each
- * time: the main activity is reused when it is on top, so in split screen it would take the page
- * in itself rather than open a second window.
+ * A page opened from an external link or in a new window ([NewWindow]): the main activity's
+ * content, holding that page alone and closing as it is left. Each launch has its own task,
+ * keeping both the caller's task and the app's main window as they were.
  */
 class PageWindowActivity : MainActivity() {
     override val alone: Boolean get() = true

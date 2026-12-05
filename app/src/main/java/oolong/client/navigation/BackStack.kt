@@ -25,7 +25,8 @@ private val BackStackConfiguration = SavedStateConfiguration {
 
 /**
  * The app's back stack, starting at [MainKey] with [linked] above it when the app was opened by
- * a link. It survives process death, when [linked] is not applied again.
+ * a link. A window opened [alone] starts at [linked] without the main page. It survives process
+ * death, when [linked] is not applied again.
  */
 @Composable
 fun rememberAppBackStack(linked: Key? = null, alone: Boolean = false): NavBackStack<NavKey> =
@@ -51,7 +52,11 @@ val Key.presentation: Presentation
  * Navigates by changing [backStack]. Pages get the navigator from [forPage], which acts for the
  * page wherever it shows: with two panes the page on the left is not the top of the stack.
  */
-class BackStackNavigator(private val backStack: NavBackStack<NavKey>) : Navigator {
+class BackStackNavigator(
+    private val backStack: NavBackStack<NavKey>,
+    /** Closes a page's own window when its root is left. The main window stays open. */
+    private val onExit: () -> Unit = {},
+) : Navigator {
     /**
      * Whether two panes show. Sub-posts then open as a page beside the thread, where there is
      * room for them, instead of a sheet over both panes.
@@ -61,7 +66,7 @@ class BackStackNavigator(private val backStack: NavBackStack<NavKey>) : Navigato
     override fun navigate(key: Key) = navigate(key, from = null)
 
     override fun navigateUp() {
-        if (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+        if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) else onExit()
     }
 
     /** The navigator for [page]: what it opens goes above it, and leaving closes it. */
@@ -98,7 +103,11 @@ class BackStackNavigator(private val backStack: NavBackStack<NavKey>) : Navigato
     /** Removes [page], and for a list also the pages opened beside it, which go with it. */
     private fun close(page: Page) {
         val index = backStack.indexOf(page)
-        if (index <= 0) return
+        if (index < 0) return
+        if (index == 0) {
+            onExit()
+            return
+        }
         var end = index + 1
         if (page.key.paneRole == PaneRole.List) {
             while (end < backStack.size && backStack[end].key.paneRole != PaneRole.List) end++
