@@ -106,17 +106,57 @@
             android:name="android.app.appfunctions.app_metadata"
             android:resource="@xml/app_metadata" />
 
-        <!-- The app's window opened on one page beside its own (NewWindow) -->
+        <!-- External links and new windows open on one page in their own task -->
         <activity
             android:name=".PageWindowActivity"
+            android:documentLaunchMode="always"
             android:configChanges="screenSize|screenLayout|orientation|smallestScreenSize|keyboard|navigation|keyboardHidden"
-            android:exported="false"
+            android:exported="true"
             android:resizeableActivity="true"
             android:theme="@style/Theme.Splash"
             android:windowSoftInputMode="adjustResize">
             <property
                 android:name="android.window.PROPERTY_SUPPORTS_MULTI_INSTANCE_SYSTEM_UI"
                 android:value="true" />
+
+            <intent-filter>
+                <data
+                    android:host="unidispatch"
+                    android:scheme="com.baidu.tieba" />
+
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:host="tieba.baidu.com" />
+                <data android:pathPrefix="/p/" />
+                <data android:path="/f" />
+                <data android:path="/mo/q/m" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="tieba.baidu.com"
+                    android:scheme="tbfrs" />
+                <data
+                    android:host="tieba.baidu.com"
+                    android:scheme="tbpb" />
+            </intent-filter>
         </activity>
 
         <!-- Pictures dragged out of the app, only for the app each drag grants one to -->
@@ -273,45 +313,6 @@
                 <data android:scheme="oolong" />
             </intent-filter>
 
-            <intent-filter>
-                <data
-                    android:host="unidispatch"
-                    android:scheme="com.baidu.tieba" />
-
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-            </intent-filter>
-
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data android:scheme="http" />
-                <data android:scheme="https" />
-                <data android:host="tieba.baidu.com" />
-                <data android:pathPrefix="/p/" />
-                <data android:path="/f" />
-                <data android:path="/mo/q/m" />
-            </intent-filter>
-
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data
-                    android:host="tieba.baidu.com"
-                    android:scheme="tbfrs" />
-                <data
-                    android:host="tieba.baidu.com"
-                    android:scheme="tbpb" />
-            </intent-filter>
-
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcut_new" />
@@ -324,7 +325,7 @@
             android:targetActivity=".MainActivity" />
 
         <!-- Switching the launcher icon disables MainActivity and enables one of these aliases,
-             so every alias must repeat the deep link filters of MainActivity. -->
+             so every alias must repeat its app shortcut link filter. -->
         <activity-alias
             android:name=".MainActivityIconThemed"
             android:enabled="false"
@@ -342,45 +343,6 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="oolong" />
-            </intent-filter>
-
-            <intent-filter>
-                <data
-                    android:host="unidispatch"
-                    android:scheme="com.baidu.tieba" />
-
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-            </intent-filter>
-
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data android:scheme="http" />
-                <data android:scheme="https" />
-                <data android:host="tieba.baidu.com" />
-                <data android:pathPrefix="/p/" />
-                <data android:path="/f" />
-                <data android:path="/mo/q/m" />
-            </intent-filter>
-
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data
-                    android:host="tieba.baidu.com"
-                    android:scheme="tbfrs" />
-                <data
-                    android:host="tieba.baidu.com"
-                    android:scheme="tbpb" />
             </intent-filter>
 
             <meta-data
@@ -407,45 +369,6 @@
                 <data android:scheme="oolong" />
             </intent-filter>
 
-            <intent-filter>
-                <data
-                    android:host="unidispatch"
-                    android:scheme="com.baidu.tieba" />
-
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-            </intent-filter>
-
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data android:scheme="http" />
-                <data android:scheme="https" />
-                <data android:host="tieba.baidu.com" />
-                <data android:pathPrefix="/p/" />
-                <data android:path="/f" />
-                <data android:path="/mo/q/m" />
-            </intent-filter>
-
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data
-                    android:host="tieba.baidu.com"
-                    android:scheme="tbfrs" />
-                <data
-                    android:host="tieba.baidu.com"
-                    android:scheme="tbpb" />
-            </intent-filter>
-
             <meta-data
                 android:name="android.app.shortcuts"
                 android:resource="@xml/shortcut_new" />
@@ -467,45 +390,6 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="oolong" />
-            </intent-filter>
-
-            <intent-filter>
-                <data
-                    android:host="unidispatch"
-                    android:scheme="com.baidu.tieba" />
-
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-            </intent-filter>
-
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data android:scheme="http" />
-                <data android:scheme="https" />
-                <data android:host="tieba.baidu.com" />
-                <data android:pathPrefix="/p/" />
-                <data android:path="/f" />
-                <data android:path="/mo/q/m" />
-            </intent-filter>
-
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW" />
-
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-
-                <data
-                    android:host="tieba.baidu.com"
-                    android:scheme="tbfrs" />
-                <data
-                    android:host="tieba.baidu.com"
-                    android:scheme="tbpb" />
             </intent-filter>
 
             <meta-data

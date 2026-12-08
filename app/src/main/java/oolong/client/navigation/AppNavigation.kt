@@ -205,6 +205,7 @@ fun AppNavDisplay(
     backStack: NavBackStack<NavKey>,
     modifier: Modifier = Modifier,
     sceneStrategies: List<SceneStrategy<NavKey>> = emptyList(),
+    onExit: () -> Unit = {},
 ) {
     val windowSizeClass = LocalWindowSizeClass.current
     // Two panes need the width for both and the height for their bars; a phone held sideways
@@ -225,7 +226,7 @@ fun AppNavDisplay(
     }
 
     val listDetailState = rememberListDetailState()
-    val onBack: () -> Unit = remember(backStack) { { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) } }
+    val onBack: () -> Unit = remember(backStack, onExit) { { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) else onExit() } }
     val strategies = remember(twoPane, roomy, sceneStrategies, listDetailState, onBack) {
         listOf(DialogSceneStrategy<NavKey>(onBack), BottomSheetSceneStrategy<NavKey>(onBack), FormSheetSceneStrategy<NavKey>(roomy, onBack)) +
             sceneStrategies +
@@ -233,7 +234,7 @@ fun AppNavDisplay(
             FramedSinglePaneSceneStrategy()
     }
 
-    val navigator = remember(backStack) { BackStackNavigator(backStack) }
+    val navigator = remember(backStack, onExit) { BackStackNavigator(backStack, onExit) }
     SideEffect { navigator.twoPane = twoPane }
     val overlap = PageTransitions.rememberOverlap()
     val ids = backStack.map { (it as Page).id }
