@@ -42,6 +42,7 @@ sealed interface ThreadEvent {
     data object ReportThread : ThreadEvent
     data object Share : ThreadEvent
     data object CopyLink : ThreadEvent
+    data class CopyPostLink(val postId: Long, val subPostId: Long = 0) : ThreadEvent
 
     /** Open this thread in the official client, to reply there. */
     data object OpenInOfficialClient : ThreadEvent

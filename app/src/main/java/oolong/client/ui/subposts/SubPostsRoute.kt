@@ -11,7 +11,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import oolong.client.data.link.postLink
 import oolong.client.data.post.ReplyTarget
 import oolong.client.data.settings.SettingKeys
 import oolong.client.data.settings.settingAsState
@@ -29,6 +31,7 @@ import oolong.client.ui.reply.rememberReplyComposer
 import oolong.client.ui.thread.LandedFloor
 import oolong.client.ui.thread.LocalLandedFloor
 import oolong.client.ui.thread.ThreadPreferences
+import oolong.client.ui.thread.scrollOnceShown
 import oolong.client.util.TiebaUtil
 
 /**
@@ -52,16 +55,27 @@ fun SubPostsRoute(
     val hideBlocked by settingAsState(SettingKeys.HideBlockedContent)
 
     LaunchedEffect(viewModel) {
+        var scrolling: Job? = null
         viewModel.effect.collect { effect ->
             when (effect) {
                 SubPostsEffect.NavigateUp -> navigator.navigateUp()
-                is SubPostsEffect.ScrollToSubPost -> viewModel.state.value.indexOfSubPost(effect.subPostId)
-                    ?.let {
-                        listState.scrollToItem(it)
-                        launch { landed.land(effect.subPostId) }
+                is SubPostsEffect.ScrollToSubPost -> {
+                    scrolling?.cancel()
+                    scrolling = launch {
+                        if (listState.scrollOnceShown(viewModel.state) { it.indexOfSubPost(effect.subPostId) }) {
+                            landed.land(effect.subPostId)
+                        }
                     }
+                }
                 // The reply count header, under the post
-                SubPostsEffect.ScrollToReplies -> listState.scrollToItem(1)
+                SubPostsEffect.ScrollToReplies -> {
+                    scrolling?.cancel()
+                    scrolling = launch {
+                        listState.scrollOnceShown(viewModel.state, itemsAfter = 1) { state ->
+                            1.takeIf { state.post != null && state.subPosts.items.isNotEmpty() }
+                        }
+                    }
+                }
             }
         }
     }
@@ -116,6 +130,7 @@ fun SubPostsRoute(
             is SubPostsEvent.Reply -> reply(event.subPost)
             SubPostsEvent.ReplyToPost -> reply()
             is SubPostsEvent.Copy -> copySheets?.show(event.content)
+            is SubPostsEvent.CopyLink -> TiebaUtil.copyText(context, postLink(state.threadId, event.postId, event.subPostId))
             is SubPostsEvent.Report -> coroutineScope.launch {
                 TiebaUtil.reportPost(context, navigator, event.postId.toString())
             }

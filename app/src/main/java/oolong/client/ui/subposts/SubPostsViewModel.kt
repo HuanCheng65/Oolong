@@ -106,7 +106,11 @@ class SubPostsViewModel @AssistedInject constructor(
     private var forumId: Long = key.forumId
 
     private val floor = MutableStateFlow<FloorPage?>(null)
-    private val sort = MutableStateFlow(sortStore?.sort ?: SubPostSort.Hot)
+
+    // Pages around a reply go by time, including the pages loaded before and after it
+    private val sort = MutableStateFlow(
+        if (loadFromSubPost && subPostId != 0L) SubPostSort.Earliest else sortStore?.sort ?: SubPostSort.Hot
+    )
     private val effects = Channel<SubPostsEffect>(Channel.BUFFERED)
     val effect: Flow<SubPostsEffect> = effects.receiveAsFlow()
     private val actions = Actions(viewModelScope)
@@ -125,12 +129,13 @@ class SubPostsViewModel @AssistedInject constructor(
         normalize = { SubPosts(it) },
     ) { key ->
         val page = try {
-            repository.floor(threadId, postId, forumId, key, previewIds)
+            repository.floor(threadId, postId, forumId, key, previewIds, sort.value)
         } catch (e: TiebaServerException) {
             // A reply a feed recommends may be a floor itself, which isn't found as a reply inside one
             if (key.subPostId == 0L || e.code != NotFoundCode) throw e
             scrollToSubPost = null
-            repository.floor(threadId, key.subPostId, forumId, FloorCursor(key.page), previewIds)
+            sort.value = sortStore?.sort ?: SubPostSort.Hot
+            repository.floor(threadId, key.subPostId, forumId, FloorCursor(key.page), previewIds, sort.value)
         }
         postId = page.post.id
         forumId = page.forum.id
@@ -247,6 +252,7 @@ class SubPostsViewModel @AssistedInject constructor(
     /** The user replied inside this post: load the page with their reply and show it. */
     private fun onReplySent(newSubPostId: Long) {
         scrollToSubPost = newSubPostId
+        sort.value = SubPostSort.Earliest
         subPosts.refresh(FloorCursor(page = 1, subPostId = newSubPostId))
     }
 

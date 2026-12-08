@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.core.net.toUri
 import oolong.client.navigation.ForumKey
 import oolong.client.navigation.Key
+import oolong.client.navigation.SubPostsKey
 import oolong.client.navigation.ThreadKey
 
 /** Whether [host] is Tieba's: matched whole, so that a look-alike such as `tieba.baidu.com.example.com` is not. */
@@ -32,14 +33,23 @@ fun Uri.toTiebaKey(): Key? {
         ?.takeIf { it.isNotEmpty() }
         ?.let { ForumKey(it) }
 
-    fun thread(key: String) = uri.getQueryParameter(key)?.toLongOrNull()
-        ?.let { ThreadKey(it) }
+    fun threadPage(threadId: Long): Key {
+        val postId = uri.getQueryParameter("pid")?.toLongOrNull()?.takeIf { it > 0 }
+        val subPostId = uri.getQueryParameter("cid")?.toLongOrNull()?.takeIf { it > 0 }
+        return if (postId != null && subPostId != null) {
+            SubPostsKey(threadId = threadId, postId = postId, subPostId = subPostId, loadFromSubPost = true)
+        } else {
+            ThreadKey(threadId, postId = postId ?: uri.fragment?.toLongOrNull()?.takeIf { it > 0 } ?: 0)
+        }
+    }
+
+    fun thread(key: String) = uri.getQueryParameter(key)?.toLongOrNull()?.let { threadPage(it) }
 
     return when (scheme) {
         "http", "https" -> when {
             !isTiebaHost(host) -> null
             path == "/f" || path == "/mo/q/m" -> thread("kz") ?: forum("kw", "word")
-            path.startsWith("/p/") -> path.substring(3).toLongOrNull()?.let { ThreadKey(it) }
+            path.startsWith("/p/") -> path.substring(3).toLongOrNull()?.let { threadPage(it) }
             else -> null
         }
 
@@ -55,3 +65,8 @@ fun Uri.toTiebaKey(): Key? {
         else -> null
     }
 }
+
+/** A web link to a floor, or to a reply inside it when [subPostId] is given. */
+fun postLink(threadId: Long, postId: Long, subPostId: Long = 0): String =
+    "https://tieba.baidu.com/p/$threadId?pid=$postId" +
+        if (subPostId != 0L) "&cid=$subPostId#$subPostId" else "#$postId"

@@ -18,6 +18,7 @@ import oolong.client.data.block.BlockRules
 import oolong.client.data.block.blockRulesMatching
 import oolong.client.data.post.SentReplies
 import oolong.client.data.post.SentReply
+import oolong.client.data.thread.SubPostSort
 import oolong.client.data.thread.ThreadRepository
 import oolong.client.navigation.SubPostsKey
 import oolong.client.testing.MainDispatcherRule
@@ -134,8 +135,32 @@ class SubPostsViewModelTest {
         runCurrent()
 
         coVerify { remote.floor(9_000, 302, 0, 1, 302, true) }
-        coVerify { remote.floor(9_000, 77, 52, 4, 0) }
+        coVerify { remote.floor(9_000, 77, 52, 4, 0, true) }
         assertTrue(viewModel.state.value.subPosts.hasPrevious)
+        assertEquals(SubPostSort.Earliest, viewModel.state.value.sort)
+    }
+
+    @Test
+    fun `a comment link uses both the floor and comment ids and keeps time order while paging`() = runTest {
+        respond(
+            floor(listOf(reply(301), reply(302)), ProtoPage(current_page = 3, total_page = 4)),
+            floor(listOf(reply(201), reply(202)), ProtoPage(current_page = 2, total_page = 4)),
+            floor(listOf(reply(401))),
+        )
+        val viewModel = createViewModel(postId = 77, subPostId = 302, loadFromSubPost = true)
+        val effects = backgroundScope.collectEffects(viewModel)
+        runCurrent()
+
+        coVerify { remote.floor(9_000, 77, 0, 1, 302, true) }
+        assertEquals(listOf<SubPostsEffect>(SubPostsEffect.ScrollToSubPost(302)), effects)
+        viewModel.loadPrevious()
+        runCurrent()
+        coVerify { remote.floor(9_000, 77, 52, 2, 0, true) }
+
+        viewModel.setSort(SubPostSort.Hot)
+        runCurrent()
+        coVerify { remote.floor(9_000, 77, 52, 1, 0, false) }
+        assertEquals(SubPostSort.Hot, viewModel.state.value.sort)
     }
 
     @Test

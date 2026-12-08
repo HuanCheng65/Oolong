@@ -45,6 +45,7 @@ sealed interface SubPostsEvent {
     /** Reply in the post without replying to anyone in particular. */
     data object ReplyToPost : SubPostsEvent
     data class Copy(val content: List<PostContent>) : SubPostsEvent
+    data class CopyLink(val postId: Long, val subPostId: Long = 0) : SubPostsEvent
     data class Report(val postId: Long) : SubPostsEvent
 
     /** Delete [subPost], or the post itself when null. */
@@ -103,6 +104,7 @@ private fun replyMenuItems(
         add(ContextMenuItem(Symbols.Reply, context.getString(R.string.btn_reply)) { onEvent(SubPostsEvent.Reply(post, subPost)) })
     }
     add(ContextMenuItem(Symbols.ContentCopy, context.getString(R.string.menu_copy)) { onEvent(SubPostsEvent.Copy(subPost.content)) })
+    add(ContextMenuItem(Symbols.Link, context.getString(R.string.title_copy_link)) { onEvent(SubPostsEvent.CopyLink(post.id, subPost.id)) })
     add(ContextMenuItem(Symbols.Flag, context.getString(R.string.title_report), startsGroup = true) { onEvent(SubPostsEvent.Report(subPost.id)) })
     if (canDelete) add(ContextMenuItem(Symbols.Delete, context.getString(R.string.title_delete)) { onEvent(SubPostsEvent.Delete(subPost)) })
     if (shortcuts != null) addAll(blockMenuItems(blockLabels, shortcuts, subPost.author, forum = null, text = subPost.content.wordText))
