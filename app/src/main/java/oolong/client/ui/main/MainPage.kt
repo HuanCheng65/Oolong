@@ -258,7 +258,9 @@ fun MainPage(
                 if ((search.open || searchShown) && searchViewModel != null && searchUiState != null) {
                     CompositionLocalProvider(
                         LocalChromePadding provides mainSearchPadding(searchAtTop),
-                        LocalSharedHazeZIndex provides 1f,
+                        // Above the tabs it covers, below the chrome a lens magnifies, which the
+                        // chrome's own glass leaves out of what it shows
+                        LocalSharedHazeZIndex provides 0.5f,
                         LocalSuppressSharedHaze provides !searchShown,
                     ) {
                         Box(modifier = Modifier.graphicsLayer { alpha = search.progress.value }) {
