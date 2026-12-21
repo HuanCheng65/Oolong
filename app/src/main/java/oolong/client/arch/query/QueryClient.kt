@@ -138,10 +138,11 @@ class QueryClient(
         gcTime: Duration = 5.minutes,
         refreshMode: RefreshMode = RefreshMode.Replace,
         normalize: Normalize<T> = { it },
+        normalizeResponse: Normalize<P>? = null,
         fetch: suspend (key: K, cursor: C) -> P,
     ): InfiniteQuery<K, C, P, T> {
         check(names.add(name)) { "Query $name is declared twice" }
-        return InfiniteQuery(this, name, staleTime, gcTime, itemKey, refreshMode, page, normalize, fetch)
+        return InfiniteQuery(this, name, staleTime, gcTime, itemKey, refreshMode, page, normalize, normalizeResponse, fetch)
     }
 
     /** The latest version of an entity, with the changes of running mutations. */
@@ -283,7 +284,7 @@ class QueryClient(
 
     private fun drop(id: QueryId) {
         lists.remove(id)?.job?.cancel()
-        state.update { it.release(id) }
+        state.update { it.release(id).release(ResponsesOf(id)) }
     }
 
     /** The list of [key] from [initialCursor], shared by all who show it, held while [scope] lives. */
@@ -341,13 +342,28 @@ class QueryClient(
             val response = query.fetch(key, cursor)
             currentCoroutineContext().ensureActive()
             val loaded = Loaded(cursor, response, refreshing)
-            loads.update { if (refreshing) Loads(loaded, loaded) else it.copy(latest = loaded) }
+            val kept = loads.updateAndGet { if (refreshing) Loads(loaded, loaded) else it.copy(latest = loaded) }
+            query.normalizeResponse?.let { normalize ->
+                hold(ResponsesOf(id), listOfNotNull(kept.refreshed?.response, kept.latest?.response), normalize, replace = true)
+            }
             if (refreshing) loadedAt = timeSource.markNow()
             val page = query.page(response)
             page.copy(items = hold(id, page.items, query.normalize, replace = refreshing && query.refreshMode == RefreshMode.Replace))
         }
         listScope.launch { entityChangesFor(id).collect { pager.update { items -> latest(items, query.normalize) } } }
+        // What the responses show besides the items follows their entities too, so a list shown
+        // again shows them as they are now and not as they loaded
+        query.normalizeResponse?.let { normalize ->
+            listScope.launch {
+                entityChangesFor(ResponsesOf(id)).collect {
+                    loads.update { loads -> loads.copy(refreshed = loads.refreshed?.latest(normalize), latest = loads.latest?.latest(normalize)) }
+                }
+            }
+        }
     }
+
+    private fun <C, P> Loaded<C, P>.latest(normalize: Normalize<P>): Loaded<C, P> =
+        copy(response = latest(listOf(response), normalize).single())
 
     /** Stores [changed] entities and replaces what [holder] holds with [heldKeys], pruning released entities. */
     internal fun holdKeys(holder: Any, changed: Map<EntityKey, Any>, heldKeys: Set<EntityKey>) =
@@ -403,6 +419,9 @@ class QueryClient(
 internal data class QueryId(val name: String, val key: Any)
 
 private data class ListKey(val key: Any, val initialCursor: Any)
+
+/** What holds the entities of the responses a list of [id] keeps. */
+private data class ResponsesOf(val id: QueryId)
 
 /** A list an [InfiniteQuery] keeps: its pager, which loads in the client's scope, and what it loaded. */
 private class ListEntry(val job: Job) {

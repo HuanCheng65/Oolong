@@ -177,6 +177,8 @@ class ThreadRepository @Inject constructor(
         page = { it.posts },
         staleTime = 1.minutes,
         normalize = { post(it) },
+        // A thread liked meanwhile shows liked when opened again from what was kept
+        normalizeResponse = { load -> load.copy(page = load.page?.let { it.copy(thread = it.thread.copy(summary = Threads(it.thread.summary))) }) },
     ) { query, cursor -> load(query, cursor) }
 
     /** Starts loading the start of [query] ahead of opening it. */
