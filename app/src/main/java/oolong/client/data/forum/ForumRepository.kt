@@ -205,37 +205,40 @@ class ForumRepository @Inject constructor(
      * the quick answer has it, ahead of the threads.
      */
     private suspend fun open(forumName: String, sortType: Int, onForum: (ForumDetail) -> Unit): Opened = coroutineScope {
-        // As the official client opens a forum: quickly with the pinned threads, and in full,
-        // which leaves them out; neither names a tab, so the forum opens on its own
-        val quick = async {
-            runCatching { remote.page(forumName, 0, null, 1, 1, -1, firstGet = FirstGet.Less) }.getOrNull()
-                ?.also { less -> less.toForumDetail()?.let(onForum) }
-        }
         // The official client opens in the forum's order even when the user last picked another,
         // and only later pages follow the pick; asking for it here has the first page follow it too
         val sort = if (sortType == ForumSort.REPLY_TIME) -1 else sortType
+        // As the official client opens a forum: quickly with the pinned threads and the first
+        // thread, and in full, which leaves out what the quick answer has; neither names a tab,
+        // so the forum opens on its own. Both go in one order, or the first thread is in neither
+        val quick = async {
+            runCatching { remote.page(forumName, 0, null, 1, 1, sort, firstGet = FirstGet.Less) }.getOrNull()
+                ?.also { less -> less.toForumDetail()?.let(onForum) }
+        }
         val full = async { remote.page(forumName, 0, null, 1, 1, sort, firstGet = FirstGet.Normal) }
         val data = full.await()
         val less = quick.await()
         less?.let { recent.keep(RecentResponses.ForumPage, it.encode()) }
         recent.keep(RecentResponses.ForumPage, data.encode())
-        val pinned = less?.page_data?.feed_list.orEmpty().filter { it.layout == TopThreadsLayout }
         val tab = data.page_data_tab_id.takeIf { it != 0 } ?: data.frs_tab_default
-        Opened(tab, data.sort_type, frsPage(forumName, null, ForumCursor.FrsPage(1), data, pinned))
+        Opened(tab, data.sort_type, frsPage(forumName, null, ForumCursor.FrsPage(1), data, less?.page_data?.feed_list.orEmpty()))
     }
 
     private class Opened(val tabId: Int, val sortType: Int, val page: ForumThreadsPage)
 
-    /** A page of frs/page: its threads, pinned ones first, and where the next ones come from. */
+    /**
+     * A page of frs/page: its threads, those [ahead] of them first, and where the next ones come
+     * from.
+     */
     private fun frsPage(
         forumName: String,
         tab: ForumTab?,
         cursor: ForumCursor.FrsPage,
         data: FrsPageResponseData,
-        pinned: List<LayoutFactory>,
+        ahead: List<LayoutFactory>,
     ): ForumThreadsPage {
         data.frs_common_info.takeIf { it.isNotEmpty() }?.let { commonInfo[forumName] = it }
-        val threads = (pinned + data.page_data?.feed_list.orEmpty()).toThreadSummaries(emoticons)
+        val threads = (ahead + data.page_data?.feed_list.orEmpty()).toThreadSummaries(emoticons)
             .ifEmpty { data.thread_list.toSummaries(data.user_list) }
             .let(::filter)
             .distinctBy { it.id }
@@ -337,7 +340,6 @@ private const val LatestTabId = 503
 private const val LatestTabType = 14
 private const val HotTabId = 1
 private const val HotTabType = 13
-private const val TopThreadsLayout = "frs_top_thread_card"
 
 private fun FrsPageResponseData.toForumDetail(): ForumDetail? {
     val forum = forum ?: return null

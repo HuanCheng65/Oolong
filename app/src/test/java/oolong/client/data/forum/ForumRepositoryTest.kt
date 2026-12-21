@@ -34,6 +34,10 @@ import oolong.core.network.protos.RecommendForumInfo
 import oolong.core.network.protos.ThreadInfo
 import oolong.core.network.protos.User
 import oolong.core.network.protos.VideoInfo
+import oolong.core.network.protos.feed.FeedKV
+import oolong.core.network.protos.feed.FeedLayout
+import oolong.core.network.protos.feed.LayoutFactory
+import oolong.core.network.protos.feed.PageData
 import oolong.core.network.protos.forumRuleDetail.ForumRuleDetailResponseData
 import oolong.core.network.protos.forumRuleDetail.ForumRuleParagraph
 import oolong.core.network.protos.forumRuleDetail.ForumRuleSection
@@ -184,9 +188,23 @@ class ForumRepositoryTest {
 
         repository.threads("吧名", 0, ForumTab.Latest, ForumCursor.FrsPage(1), sortType = ForumSort.POST_TIME, opening = true)
 
-        coVerify(exactly = 1) { remote.page("吧名", 0, null, 1, 1, -1, 0, FirstGet.Less, any(), any()) }
+        coVerify(exactly = 1) { remote.page("吧名", 0, null, 1, 1, ForumSort.POST_TIME, 0, FirstGet.Less, any(), any()) }
         coVerify(exactly = 1) { remote.page("吧名", 0, null, 1, 1, ForumSort.POST_TIME, 0, FirstGet.Normal, any(), any()) }
         coVerify(exactly = 2) { remote.page(any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a forum opens with the quick answer's threads ahead of the full one's, which leaves them out`() = runTest {
+        fun feed(id: Long) = LayoutFactory(layout = "feed", feed = FeedLayout(business_info = listOf(FeedKV(key = "thread_id", value_ = "$id"), FeedKV(key = "title", value_ = "帖$id"))))
+        val opened = FrsPageResponseData(forum = ForumInfo(id = FORUM_ID, name = "吧名"), page = Page(has_more = 0), page_data_tab_id = 503)
+        coEvery { remote.page("吧名", 0, null, 1, 1, -1, 0, FirstGet.Less, any(), any()) } returns
+            opened.copy(page_data = PageData(feed_list = listOf(feed(1))))
+        coEvery { remote.page("吧名", 0, null, 1, 1, -1, 0, FirstGet.Normal, any(), any()) } returns
+            opened.copy(page_data = PageData(feed_list = listOf(feed(2), feed(1), feed(3))))
+
+        val page = repository.threads("吧名", 0, ForumTab.Latest, ForumCursor.FrsPage(1), opening = true)
+
+        assertEquals(listOf(1L, 2L, 3L), page.threads.items.map { it.id })
     }
 
     @Test
