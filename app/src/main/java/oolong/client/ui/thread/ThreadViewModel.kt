@@ -191,9 +191,10 @@ class ThreadViewModel @AssistedInject constructor(
     /** Takes what the list loaded besides its posts, and scrolls to a post once a page brings it. */
     private suspend fun onLoads(loads: Loads<ThreadCursor, ThreadLoad>) {
         val latest = loads.latest ?: return
-        // Asking for newer posts and finding none brings nothing to take
-        val page = latest.response.page ?: return
         val refreshed = loads.refreshed?.response?.page
+        // Asking for newer posts and finding none brings nothing to take, unless the list was kept
+        // from before with that as its latest load: then the thread is still to be taken
+        val page = latest.response.page ?: refreshed?.takeIf { meta.value.page == null } ?: return
         meta.update { meta ->
             meta.copy(
                 page = page.copy(firstPost = page.firstPost ?: refreshed?.firstPost ?: meta.page?.firstPost),

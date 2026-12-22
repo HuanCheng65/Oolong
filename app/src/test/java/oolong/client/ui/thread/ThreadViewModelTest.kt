@@ -272,6 +272,26 @@ class ThreadViewModelTest {
     }
 
     @Test
+    fun `a thread opened again after looking for newer replies in vain still tells its thread`() = runTest {
+        respond(data(listOf(post(2)), ProtoPage(current_page = 1, total_page = 1, new_total_page = 1)), PbPageResponseData())
+        val client = queryClient()
+        val repository = threadRepository(client)
+        val first = createViewModel(client = client, repository = repository)
+        runCurrent()
+        first.loadLatest()
+        runCurrent()
+
+        val second = createViewModel(client = client, repository = repository)
+        runCurrent()
+
+        val state = second.state.value
+        assertEquals("标题", state.thread?.title)
+        assertEquals(1L, state.firstPost?.id)
+        assertEquals(listOf(2L), state.posts.items.map { it.post.id })
+        coVerify(exactly = 2) { remote.page(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
     fun `a thread opened again soon shows what was loaded of it`() = runTest {
         respond(data(listOf(post(2))), data(listOf(post(3)), ProtoPage(current_page = 2, total_page = 3, new_total_page = 3)))
         val client = queryClient()
