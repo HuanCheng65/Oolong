@@ -165,10 +165,13 @@ fun <T : Any> PageDisplay(
                 }
                 fraction.value = 0f
                 fraction.velocity = 0f
-                if (peeking) {
-                    // A peek waits at 0 for the finger to let go
-                    state.seekTo(0f, wanted)
-                } else {
+                // Shown at its start first: the first frames of a page never shown before can take
+                // long, and played at once the motion would be half over by the time they are drawn
+                state.seekTo(0f, wanted)
+                if (!peeking) {
+                    // A peek waits there for the finger to let go
+                    withFrameNanos { }
+                    withFrameNanos { }
                     state.play(wanted, segment.drive, fraction)
                 }
             }
