@@ -54,18 +54,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
@@ -87,6 +92,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toSize
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -253,6 +259,13 @@ fun ThreadFloor(
     val branches = remember { mutableStateMapOf<Long, LayoutCoordinates>() }
     val replyCenter = replyLineCenter()
     val hasReplies = post.subPostCount > 0 && post.subPosts.isNotEmpty()
+    // How far the avatar has slid down a long floor to stay in sight, read while drawing
+    val stickyEndGap = with(LocalDensity.current) { StickyEndGap.roundToPx() }
+    val badgeShift: () -> Float = {
+        val info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
+        val room = (floorHeight - badgeHeight - stickyEndGap).coerceAtLeast(0)
+        if (info == null) 0f else (stickBelow() - info.offset).coerceIn(0, room).toFloat()
+    }
     BlockableContent(
         block = item.block,
         tip = { reason, onShow ->
@@ -285,10 +298,18 @@ fun ThreadFloor(
                             val replyCenterPx = replyCenter.toPx()
                             onDrawBehind {
                                 val top = if (startsRule) (FloorTop + FloorAvatarSize / 2).toPx() else 0f
+                                // The rule stops at the avatar and goes on under its tab, so nothing
+                                // needs painting over it, which a translucent theme couldn't do
+                                val badgeTop = FloorTop.toPx() + badgeShift()
+                                val badgeBottom = badgeTop + badgeHeight
                                 val floor = floorCoordinates
                                 // One path, so a branch leaving the rule doesn't paint over it a second time
                                 path.reset()
-                                path.moveTo(x, top)
+                                if (top < badgeTop) {
+                                    path.moveTo(x, top)
+                                    path.lineTo(x, badgeTop)
+                                }
+                                path.moveTo(x, maxOf(top, badgeBottom))
                                 path.lineTo(x, size.height)
                                 if (floor != null && floor.isAttached) {
                                     branches.values.forEach { reply ->
@@ -380,11 +401,7 @@ fun ThreadFloor(
                 modifier = Modifier
                     .padding(start = GutterStart, top = FloorTop)
                     .width(Gutter)
-                    .graphicsLayer {
-                        val info = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key }
-                        val room = (floorHeight - badgeHeight - StickyEndGap.roundToPx()).coerceAtLeast(0)
-                        translationY = if (info == null) 0f else (stickBelow() - info.offset).coerceIn(0, room).toFloat()
-                    }
+                    .graphicsLayer { translationY = badgeShift() }
                     .onSizeChanged { badgeHeight = it.height },
             )
         }
@@ -398,12 +415,27 @@ fun ThreadFloor(
 @Composable
 private fun FloorBadge(post: Post, showFloor: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val background = ExtendedTheme.colors.background
+    // Where the tab is, in the avatar's own place, to cut out of it
+    var tab by remember { mutableStateOf<Rect?>(null) }
+    var avatarAt by remember { mutableStateOf(Offset.Zero) }
     Box(modifier = modifier, contentAlignment = Alignment.TopCenter) {
         Box(contentAlignment = Alignment.BottomCenter) {
             // Pressed, the avatar sinks in as other small buttons do
             val press = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
+                    .onPlaced { avatarAt = it.positionInParent() }
+                    // The tab sits in a gap cut out of the avatar, which shows what is under the
+                    // floor, a translucent theme's wallpaper too, rather than a ring painted over it
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        val cut = tab?.takeIf { showFloor } ?: return@drawWithContent
+                        val outline = SmoothCornerShape.Capsule.createOutline(cut.size, layoutDirection, this)
+                        translate(cut.left - avatarAt.x, cut.top - avatarAt.y) {
+                            drawOutline(outline, Color.Black, blendMode = BlendMode.Clear)
+                        }
+                    }
                     .pressScale(press)
                     .clip(CircleShape)
                     .background(background)
@@ -422,7 +454,7 @@ private fun FloorBadge(post: Post, showFloor: Boolean, onClick: () -> Unit, modi
             Box(
                 modifier = Modifier
                     .widthIn(max = Gutter)
-                    .background(background, SmoothCornerShape.Capsule)
+                    .onPlaced { tab = Rect(it.positionInParent(), it.size.toSize()) }
                     .padding(2.dp)
                     .background(ExtendedTheme.colors.chip, SmoothCornerShape.Capsule)
                     .padding(horizontal = 5.dp),
