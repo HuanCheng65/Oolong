@@ -28,7 +28,10 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,8 +39,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -45,6 +52,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
@@ -57,6 +65,7 @@ import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.scene.SceneStrategyScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import oolong.client.R
 import oolong.client.ui.designsystem.SheetDragHandle
@@ -116,9 +125,17 @@ private class BottomSheetScene<T : Any>(
         }
         // NavDisplay's own handler would pop everything above the page under the sheet
         BackHandler(onBack = onBack)
+        var closing by remember { mutableStateOf(false) }
         LaunchedEffect(state) {
             removed.await()
-            if (state.anchors.size > 0) state.animateTo(SheetValue.Hidden, Motion.settle())
+            closing = true
+            if (state.anchors.size > 0) {
+                // The spring creeps the last pixels for long after the sheet has gone from sight,
+                // and the sheet covers the page under it, taking its touches, until it is removed
+                val gone = state.anchors.positionOf(SheetValue.Hidden) - with(density) { GoneDistance.toPx() }
+                launch { state.animateTo(SheetValue.Hidden, Motion.settle()) }
+                snapshotFlow { state.offset }.first { it >= gone }
+            }
             hidden.complete(Unit)
         }
         // The sheet stops short of the top, below the status bar, so the page under it shows above
@@ -127,16 +144,23 @@ private class BottomSheetScene<T : Any>(
             .only(WindowInsetsSides.Top).asPaddingValues().calculateTopPadding() + SheetTopGap
         val scrim = ExtendedTheme.colors.scrim
         val closeLabel = stringResource(R.string.btn_close)
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        // Closing, it lets touches through to the page under it, which can be used at once
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().then(PassThroughElement(closing))) {
             val fullHeight = constraints.maxHeight.toFloat()
             val sheetHeight = maxHeight - topGap
             // Dims the page as far as the sheet is up; a tap on it closes the sheet
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(state) {
-                        detectTapGestures { if (state.targetValue != SheetValue.Hidden) onBack() }
-                    }
+                    .then(
+                        if (closing) {
+                            Modifier
+                        } else {
+                            Modifier.pointerInput(state) {
+                                detectTapGestures { if (state.targetValue != SheetValue.Hidden) onBack() }
+                            }
+                        },
+                    )
                     .semantics {
                         contentDescription = closeLabel
                         onClick {
@@ -204,6 +228,9 @@ private class BottomSheetScene<T : Any>(
     private companion object {
         const val HIDE_TIMEOUT_MILLIS = 1_000L
         val SheetTopGap = 8.dp
+
+        /** How near the bottom a closing sheet counts as gone. */
+        val GoneDistance = 2.dp
         val MaxSheetWidth = 640.dp
     }
 }
@@ -261,4 +288,23 @@ private class SheetSettler(
         }
         state.animateTo(target, Motion.settle())
     }
+}
+
+/** Lets the pages beside the sheet take touches too while [enabled]. */
+private data class PassThroughElement(val enabled: Boolean) : ModifierNodeElement<PassThroughNode>() {
+    override fun create() = PassThroughNode(enabled)
+
+    override fun update(node: PassThroughNode) {
+        node.enabled = enabled
+    }
+}
+
+private class PassThroughNode(var enabled: Boolean) :
+    Modifier.Node(),
+    PointerInputModifierNode {
+    override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) = Unit
+
+    override fun onCancelPointerInput() = Unit
+
+    override fun sharePointerInputWithSiblings(): Boolean = enabled
 }
