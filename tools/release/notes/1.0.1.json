@@ -1,0 +1,30 @@
+{
+  "zh": {
+    "修复": [
+      "返回上一页时，页面可能突然缩小",
+      "首次打开吧或帖子时，展开动画不连贯",
+      "再次打开刚浏览过的帖子时，顶栏与底栏可能不显示，且无法点赞和回复",
+      "点赞帖子后很快再次打开，显示为未点赞",
+      "吧内按发帖时间排序时，缺少最新的帖子",
+      "从其他页面返回后，动态等列表回到顶部",
+      "关闭底部弹窗后，页面短暂无法点按",
+      "壁纸主题下，楼层号与头像重叠",
+      "从首页打开搜索时，标签栏的玻璃效果缺失",
+      "部分桌面上，主题图标不生效"
+    ]
+  },
+  "en": {
+    "Fixed": [
+      "Going back could make the page shrink suddenly",
+      "The first forum or thread opened didn't expand smoothly",
+      "A thread opened again soon after could show without its bars and ignore likes and replies",
+      "A thread you had just liked showed as not liked when opened again",
+      "Forums sorted by post time were missing the newest thread",
+      "Explore and other lists jumped back to the top after returning from another page",
+      "The page didn't respond to taps for a moment after a bottom sheet closed",
+      "Floor numbers overlapped avatars in the wallpaper theme",
+      "The tab bar in search opened from Home was missing its glass effect",
+      "Themed icons didn't work on some launchers"
+    ]
+  }
+}
