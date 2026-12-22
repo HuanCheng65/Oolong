@@ -64,7 +64,7 @@ class PageOrigins {
         private set
 
     /** The origin of each page opened from one, by the page's content key. */
-    private val opened = mutableMapOf<Any, PageOriginKey>()
+    private val opened = mutableStateMapOf<Any, PageOriginKey>()
 
     /** The page and origin turning into each other in the transition under way. */
     internal var morph by mutableStateOf<Morph?>(null)
@@ -132,6 +132,9 @@ class PageOrigins {
         if (!peek) heroes.keys.retainAll(kept + listOfNotNull(flight))
         return morph != null
     }
+
+    /** The origin the page with content [key] opened from, kept while that page shrinks into it. */
+    internal fun originOf(key: Any): PageOriginKey? = morph?.takeIf { it.page == key }?.origin ?: opened[key]
 
     /** Ends any morph, for a transition that is not between pages framed alone. */
     internal fun clear() {
@@ -336,18 +339,22 @@ private fun Modifier.heroing(key: PageHeroKey, enabled: Boolean): Modifier {
     }
 }
 
-/** Has the page framed alone with content [key] turn into the origin it opened from, and back. */
+/**
+ * Has the page framed alone with content [key] turn into the origin it opened from, and back.
+ * Always in place on such a page, though only taking part in its own morph: added as going back
+ * starts, it would not have been placed yet, and the page would start at its origin's size.
+ */
 @Composable
 internal fun Modifier.pageMorph(key: Any): Modifier {
     val origins = LocalPageOrigins.current ?: return this
-    val morph = origins.morph
-    if (morph == null || morph.page != key) return this
-    val state = rememberMorphState(morph.origin, enabled = true) ?: return this
-    DisposableEffect(origins, state) {
-        origins.morphState = state
-        onDispose { if (origins.morphState === state) origins.morphState = null }
+    val origin = origins.originOf(key) ?: return this
+    val enabled = origins.morph?.page == key
+    val state = rememberMorphState(origin, enabled) ?: return this
+    DisposableEffect(origins, state, enabled) {
+        if (enabled) origins.morphState = state
+        onDispose { if (enabled && origins.morphState === state) origins.morphState = null }
     }
-    return morphing(state, LocalNavAnimatedContentScope.current, enabled = true)
+    return morphing(state, LocalNavAnimatedContentScope.current, enabled)
 }
 
 @OptIn(ExperimentalSharedTransitionApi::class)
