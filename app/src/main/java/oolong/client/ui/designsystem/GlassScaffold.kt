@@ -287,7 +287,13 @@ fun GlassScaffold(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .then(if (innerNeedsCapture) Modifier.hazeSource(innerBlurState) else Modifier)
+                                        .then(
+                                            if (innerNeedsCapture) {
+                                                Modifier.redrawnForTopBar(topBarEdge, pageScroll).hazeSource(innerBlurState)
+                                            } else {
+                                                Modifier
+                                            }
+                                        )
                                 ) {
                                     content(padding)
                                     if (largeTitleState != null) LargeTitleAnchorBox(largeTitleState, pageScroll, padding)

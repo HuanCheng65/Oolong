@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -115,6 +116,9 @@ class GlassTopBarEdge(canHostBackground: Boolean = false) {
 
     internal var wash by mutableStateOf(Color.Unspecified)
     internal var besideRail by mutableStateOf(false)
+
+    /** How often the content the hosted background blurs was drawn, for the blur to follow. */
+    internal var contentDraws by mutableIntStateOf(0)
 
     /**
      * Synchronous same-frame handoff from [GlassTopBar] (subcomposed first in [GlassScaffold]) to
@@ -372,6 +376,19 @@ fun GlassTopBar(
 }
 
 /**
+ * Draws the content a hosted top bar blurs again each time it moves, and the blur after it. A
+ * scroll moves only the items' layers and draws nothing again, and some phones then leave the blur
+ * as it was, showing the content where it had been. In a layer of its own, so that the rest of the
+ * page and its glass are not drawn again as well.
+ */
+internal fun Modifier.redrawnForTopBar(edge: GlassTopBarEdge, page: PageScrollState): Modifier =
+    graphicsLayer().drawWithContent {
+        page.observeMoves()
+        Snapshot.withoutReadObservation { edge.contentDraws++ }
+        drawContent()
+    }
+
+/**
  * Renders the top bar's scroll-edge blur and [GlassTopBarEdge.wash] directly inside [GlassScaffold]'s
  * single content Haze source, so every floating glass piece (top bar buttons, [GlassTabRow], and
  * bottom chrome) samples one unified backdrop without an extra top-level `lensTarget` Haze source.
@@ -403,6 +420,11 @@ internal fun HostedTopBarBackground(edge: GlassTopBarEdge) {
             // glass buttons reuse a single rasterized blur pass.
             .graphicsLayer {
                 compositingStrategy = if (blurred || besideRail) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+            }
+            .drawWithContent {
+                // Drawn after the content at the latest a frame on, whichever of the two is drawn first
+                edge.contentDraws
+                drawContent()
             }
             .railEdgeFade(besideRail, offscreen = false)
             .topBarGlass()

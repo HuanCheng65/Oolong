@@ -51,7 +51,13 @@ import kotlin.math.abs
  */
 @Stable
 class PageScrollState internal constructor() {
-    internal class Source(val scrolled: () -> Int, val scrollable: ScrollableState?, val toTop: (suspend () -> Unit)?) {
+    internal class Source(
+        val scrolled: () -> Int,
+        val scrollable: ScrollableState?,
+        val toTop: (suspend () -> Unit)?,
+        /** Reads what changes each time the content is laid out anew, however far down it is. */
+        val layout: () -> Unit = {},
+    ) {
         /**
          * Where the list starts across the page, so the page in view can be told from its
          * neighbours. Nowhere until it is placed: a pager composes the page next to the one in view
@@ -126,6 +132,17 @@ class PageScrollState internal constructor() {
 
     /** The content in view: on a page of pages, the page nearest the scaffold's start. */
     internal val inView: Source? get() = sources.minByOrNull { abs(it.start) }
+
+    /**
+     * Reads where the page's content is, for what reads it to run again each time the content moves.
+     */
+    internal fun observeMoves() {
+        for (i in 0 until sources.size) {
+            val source = sources[i]
+            source.start
+            source.layout()
+        }
+    }
 
     /** Scrolls the content in view back to its top, as a double tap on the top bar does. */
     suspend fun scrollToTop() {
@@ -255,17 +272,18 @@ fun rememberPageScrollState(): PageScrollState = remember { PageScrollState() }
 
 /**
  * Reports to the page's [PageScrollState] how far this scrolling content is from its top, as
- * [scrolled] pixels, the [scrollable] that moves it, which settles a large title left halfway, and
- * how it goes back [toTop].
+ * [scrolled] pixels, the [scrollable] that moves it, which settles a large title left halfway,
+ * how it goes back [toTop], and a [layout] that reads state changing whenever the content moves.
  */
 @Composable
 fun Modifier.pageScroll(
     scrollable: ScrollableState?,
     toTop: (suspend () -> Unit)? = null,
+    layout: () -> Unit = {},
     scrolled: () -> Int,
 ): Modifier {
     val state = LocalPageScroll.current ?: return this
-    val source = remember(state, scrollable) { PageScrollState.Source(scrolled, scrollable, toTop) }
+    val source = remember(state, scrollable) { PageScrollState.Source(scrolled, scrollable, toTop, layout) }
     DisposableEffect(state, source) {
         state.add(source)
         onDispose { state.remove(source) }
@@ -282,7 +300,7 @@ fun Modifier.pageScroll(
 @Composable
 fun Modifier.pageScroll(state: LazyListState): Modifier {
     RegisterWithSharedHeader(state)
-    return pageScroll(state, toTop = { state.animateScrollToItem(0) }) {
+    return pageScroll(state, toTop = { state.animateScrollToItem(0) }, layout = { state.layoutInfo }) {
         // Item offsets start at the end of the top padding
         state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.let { -it.offset } ?: Int.MAX_VALUE
     }
@@ -290,13 +308,18 @@ fun Modifier.pageScroll(state: LazyListState): Modifier {
 
 /** [pageScroll] for a lazy grid, as for a lazy list. */
 @Composable
-fun Modifier.pageScroll(state: LazyGridState): Modifier = pageScroll(state, toTop = { state.animateScrollToItem(0) }) {
+fun Modifier.pageScroll(state: LazyGridState): Modifier = pageScroll(
+    state,
+    toTop = { state.animateScrollToItem(0) },
+    layout = { state.layoutInfo },
+) {
     state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }?.let { -it.offset.y } ?: Int.MAX_VALUE
 }
 
 /** [pageScroll] for a scrolling column. */
 @Composable
-fun Modifier.pageScroll(state: ScrollState): Modifier = pageScroll(state, toTop = { state.animateScrollTo(0) }) { state.value }
+fun Modifier.pageScroll(state: ScrollState): Modifier =
+    pageScroll(state, toTop = { state.animateScrollTo(0) }, layout = { state.value }) { state.value }
 
 /** [verticalScroll] that also reports to the top bar's scroll edge. */
 @Composable
