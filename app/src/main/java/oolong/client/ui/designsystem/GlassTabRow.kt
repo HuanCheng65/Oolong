@@ -391,6 +391,13 @@ private const val ThrowLookAhead = 0.1f
 private const val BubbleAlpha = 0.12f
 
 /**
+ * The chosen tab's colour: in its bubble that of the bottom bar's chosen item, over a classic row's
+ * line that of the line.
+ */
+@Composable
+internal fun selectedTabColor(): Color = if (LocalClassicTabs.current) ExtendedTheme.colors.text else ExtendedTheme.colors.emphasis
+
+/**
  * A tab for [GlassTabRow]. Pressed, the row's lens shows it; where glass isn't drawn, it shrinks a
  * little under a veil the shape of the bubble, as the app's other controls do. [content] is
  * centred in a row.
@@ -401,7 +408,7 @@ fun GlassTab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    selectedContentColor: Color = ExtendedTheme.colors.text,
+    selectedContentColor: Color = selectedTabColor(),
     unselectedContentColor: Color = ExtendedTheme.colors.textSecondary,
     content: @Composable RowScope.() -> Unit,
 ) {
@@ -409,7 +416,8 @@ fun GlassTab(
     val classic = LocalClassicTabs.current
     val color by animateColorAsState(if (selected) selectedContentColor else unselectedContentColor, Motion.snap(), label = "tabColor")
     val lens = LocalTabLens.current
-    CompositionLocalProvider(LocalContentColor provides color, LocalContentAlpha provides 1f) {
+    // Text takes its alpha from here over the colour's own, which the unchosen tabs' has
+    CompositionLocalProvider(LocalContentColor provides color, LocalContentAlpha provides color.alpha) {
         Row(
             modifier = modifier
                 .then(if (lens || classic) Modifier else Modifier.pressScale(interactionSource))
@@ -442,7 +450,7 @@ fun GlassTab(
     onClick: () -> Unit,
     text: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    selectedContentColor: Color = ExtendedTheme.colors.text,
+    selectedContentColor: Color = selectedTabColor(),
     unselectedContentColor: Color = ExtendedTheme.colors.textSecondary,
 ) {
     GlassTab(

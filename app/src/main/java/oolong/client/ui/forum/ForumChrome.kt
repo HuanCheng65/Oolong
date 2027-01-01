@@ -537,8 +537,6 @@ internal fun ForumTabRow(
                         Refocus(targetState = name) { TabText(it, selected) }
                     },
                     items = { choiceMenuItems(goodClasses.map { it.id to it.name }, goodClassId) { onEvent(ForumEvent.SetGoodClass(it)) } },
-                    selectedContentColor = ExtendedTheme.colors.text,
-                    unselectedContentColor = ExtendedTheme.colors.textSecondary
                 )
             } else if (tab == ForumTab.Latest) {
                 val sorts = SortTypes.zip(
@@ -555,15 +553,11 @@ internal fun ForumTabRow(
                     onClick = { onSelect(index) },
                     text = { Refocus(targetState = name) { TabText(it, selected) } },
                     items = { choiceMenuItems(sorts, sortType) { onEvent(ForumEvent.SetSort(it)) } },
-                    selectedContentColor = ExtendedTheme.colors.text,
-                    unselectedContentColor = ExtendedTheme.colors.textSecondary
                 )
             } else {
                 GlassTab(
                     selected = selected,
                     onClick = { onSelect(index) },
-                    selectedContentColor = ExtendedTheme.colors.text,
-                    unselectedContentColor = ExtendedTheme.colors.textSecondary
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

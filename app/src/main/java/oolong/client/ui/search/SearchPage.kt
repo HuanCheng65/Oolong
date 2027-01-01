@@ -429,15 +429,11 @@ private fun ColumnScope.SearchTabRow(
                             item.onSelectedSortTypeChange(it)
                         }
                     },
-                    selectedContentColor = ExtendedTheme.colors.text,
-                    unselectedContentColor = ExtendedTheme.colors.textSecondary,
                 )
             } else {
                 GlassTab(
                     text = { TabText(stringResource(id = item.title), selected) },
                     selected = selected,
-                    selectedContentColor = ExtendedTheme.colors.text,
-                    unselectedContentColor = ExtendedTheme.colors.textSecondary,
                     onClick = { select(index) },
                 )
             }

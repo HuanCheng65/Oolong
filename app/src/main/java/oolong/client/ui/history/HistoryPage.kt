@@ -222,8 +222,6 @@ fun HistoryScreen(
                                             )
                                         },
                                         selected = pagerState.currentPage == index,
-                                        selectedContentColor = ExtendedTheme.colors.text,
-                                        unselectedContentColor = ExtendedTheme.colors.textSecondary,
                                         onClick = { coroutineScope.launch { pagerState.animateScrollToPage(index) } },
                                     )
                                 }

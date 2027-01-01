@@ -60,7 +60,6 @@ import oolong.client.ui.designsystem.TabClickMenu
 import oolong.client.ui.designsystem.TabText
 import oolong.client.ui.designsystem.choiceMenuItems
 import oolong.client.ui.designsystem.states.StateScreen
-import oolong.client.ui.designsystem.theme.ExtendedTheme
 import oolong.client.ui.main.MainSearchField
 import oolong.client.ui.main.mainSearchPadding
 import oolong.client.ui.main.rememberOpenSearchState
@@ -277,8 +276,6 @@ private fun ColumnScope.ForumSearchTabRow(
                 onClick = { onSetOnlyThreads(onlyThreads) },
                 text = { TabText(stringResource(id = text), onlyThreads == state.onlyThreads) },
                 items = { choiceMenuItems(orders, state.order, onSetOrder) },
-                selectedContentColor = ExtendedTheme.colors.text,
-                unselectedContentColor = ExtendedTheme.colors.textSecondary,
             )
         }
     }

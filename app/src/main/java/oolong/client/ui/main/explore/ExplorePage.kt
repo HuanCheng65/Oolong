@@ -26,7 +26,6 @@ import oolong.client.ui.designsystem.GlassTabRow
 import oolong.client.ui.designsystem.GlassTopBar
 import oolong.client.ui.designsystem.LazyLoadHorizontalPager
 import oolong.client.ui.designsystem.TabText
-import oolong.client.ui.designsystem.theme.ExtendedTheme
 import oolong.client.ui.main.LocalMainTabs
 import oolong.client.ui.main.MainTabs
 import oolong.client.ui.main.OnTabReselected
@@ -59,8 +58,6 @@ private fun ExplorePageTab(
             GlassTab(
                 text = { item.name(pagerState.currentPage == index) },
                 selected = pagerState.currentPage == index,
-                selectedContentColor = ExtendedTheme.colors.text,
-                unselectedContentColor = ExtendedTheme.colors.textSecondary,
                 onClick = {
                     if (pagerState.currentPage == index) {
                         tabs.reselect(item.id)

@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.ContentAlpha
 import androidx.compose.material.Icon
 import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
@@ -54,6 +53,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import oolong.client.ui.designsystem.theme.ExtendedTheme
 import oolong.client.ui.designsystem.theme.Symbols
 import oolong.core.designsystem.theme.Corners
 import oolong.core.designsystem.theme.Motion
@@ -427,8 +427,8 @@ fun TabClickMenu(
     items: () -> List<ContextMenuItem>,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    selectedContentColor: Color = LocalContentColor.current,
-    unselectedContentColor: Color = selectedContentColor.copy(alpha = ContentAlpha.medium),
+    selectedContentColor: Color = selectedTabColor(),
+    unselectedContentColor: Color = ExtendedTheme.colors.textSecondary,
 ) {
     val menus = LocalContextMenus.current
     val coords = rememberCoordinatesRef()
