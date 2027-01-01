@@ -1,7 +1,9 @@
 package oolong.client.ui.main.home
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -15,9 +17,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.Icon
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,6 +37,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -51,10 +56,13 @@ import kotlinx.coroutines.launch
 import oolong.client.R
 import oolong.client.model.VisitedForum
 import oolong.client.ui.designsystem.Avatar
+import oolong.client.ui.designsystem.ContextMenuItem
 import oolong.client.ui.designsystem.blurEffect
+import oolong.client.ui.designsystem.longPressMenu
 import oolong.client.ui.designsystem.rememberHaptics
 import oolong.client.ui.designsystem.theme.ExtendedTheme
 import oolong.client.ui.designsystem.theme.Symbols
+import oolong.client.util.TiebaUtil
 import oolong.core.designsystem.theme.Corners
 import oolong.core.designsystem.theme.LocalReduceMotion
 import oolong.core.designsystem.theme.Motion
@@ -214,6 +222,7 @@ fun RecentForums(
     expansion: RecentForumsExpansion,
     columns: Int,
     onOpen: (VisitedForum) -> Unit,
+    onForget: (VisitedForum) -> Unit,
 ) {
     // With motion reduced the rows only fade in as they are revealed, without growing out of a blur
     val reduced = LocalReduceMotion.current
@@ -248,7 +257,7 @@ fun RecentForums(
                 )
             }
         }
-        rows.firstOrNull()?.let { TileRow(it, columns, onOpen) }
+        rows.firstOrNull()?.let { TileRow(it, columns, onOpen, onForget) }
         if (rows.size > 1) {
             Column(
                 modifier = Modifier
@@ -265,6 +274,7 @@ fun RecentForums(
                         row,
                         columns,
                         onOpen,
+                        onForget,
                         modifier = Modifier.graphicsLayer {
                             // How much of this row is uncovered, by where the opening has got to
                             val reveal = ((expansion.progress * (rows.size - 1)) - index).coerceIn(0f, 1f)
@@ -284,33 +294,75 @@ fun RecentForums(
     }
 }
 
+/** A row of [columns] tiles. One taken out, those after it glide into its place, and the one from the next row fades in. */
 @Composable
-private fun TileRow(forums: List<VisitedForum>, columns: Int, onOpen: (VisitedForum) -> Unit, modifier: Modifier = Modifier) {
+private fun TileRow(
+    forums: List<VisitedForum>,
+    columns: Int,
+    onOpen: (VisitedForum) -> Unit,
+    onForget: (VisitedForum) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
     Row(modifier = modifier.fillMaxWidth().padding(horizontal = Spacing.xs)) {
-        forums.forEach { forum ->
-            val press = remember { MutableInteractionSource() }
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .pressScale(press)
-                    .clickable(interactionSource = press, indication = PressFeedback.overlay(Corners.lg), role = Role.Button) { onOpen(forum) }
-                    .padding(vertical = 6.dp),
-            ) {
-                Avatar(data = forum.avatar, size = TileAvatar, contentDescription = null, shape = Corners.lg)
-                Text(
-                    text = forum.name,
-                    style = TextStyles.footnote,
-                    color = ExtendedTheme.colors.text,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 2.dp),
+        forums.forEachIndexed { index, forum ->
+            key(forum.name) {
+                val place = animateFloatAsState(index.toFloat(), Motion.settle(), label = "tilePlace")
+                val appearing = remember { Animatable(if (shown) 0f else 1f) }
+                LaunchedEffect(Unit) { appearing.animateTo(1f, Motion.fadeIn()) }
+                Tile(
+                    forum = forum,
+                    onOpen = onOpen,
+                    onForget = onForget,
+                    modifier = Modifier
+                        .weight(1f)
+                        .graphicsLayer {
+                            translationX = (place.value - index) * size.width
+                            alpha = appearing.value
+                        },
                 )
             }
         }
         repeat(columns - forums.size) { Spacer(modifier = Modifier.weight(1f)) }
+    }
+}
+
+/** A forum visited lately. Long-pressed, its visit can be deleted. */
+@Composable
+private fun Tile(forum: VisitedForum, onOpen: (VisitedForum) -> Unit, onForget: (VisitedForum) -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val copyName = stringResource(R.string.title_copy_forum_name)
+    val forget = stringResource(R.string.title_delete_visit)
+    val press = remember { MutableInteractionSource() }
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier
+            .pressScale(press)
+            .longPressMenu(
+                items = {
+                    listOf(
+                        ContextMenuItem(Symbols.ContentCopy, copyName) { TiebaUtil.copyText(context, forum.name) },
+                        ContextMenuItem(Symbols.Delete, forget, startsGroup = true, removesAnchor = true, destructive = true) { onForget(forum) },
+                    )
+                },
+                onClick = { onOpen(forum) },
+                indication = PressFeedback.overlay(Corners.lg),
+                interactionSource = press,
+            )
+            .padding(vertical = 6.dp),
+    ) {
+        Avatar(data = forum.avatar, size = TileAvatar, contentDescription = null, shape = Corners.lg)
+        Text(
+            text = forum.name,
+            style = TextStyles.footnote,
+            color = ExtendedTheme.colors.text,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 2.dp),
+        )
     }
 }
 

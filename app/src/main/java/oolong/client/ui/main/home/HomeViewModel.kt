@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import oolong.client.R
 import oolong.client.arch.Actions
 import oolong.client.arch.LoadStatus
@@ -28,6 +29,7 @@ import oolong.client.arch.MessageController
 import oolong.client.arch.query.QueryState
 import oolong.client.background.sign.SignProgress
 import oolong.client.data.forum.HomeRepository
+import oolong.client.data.history.HistoryRepository
 import oolong.client.model.FollowedForum
 import oolong.client.model.VisitedForum
 import javax.inject.Inject
@@ -59,6 +61,7 @@ data class HomeState(
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val repository: HomeRepository,
+    private val history: HistoryRepository,
     private val messages: MessageController,
 ) : ViewModel() {
     private val actions = Actions(viewModelScope)
@@ -129,6 +132,17 @@ class HomeViewModel @Inject constructor(
 
     fun unpin(forum: FollowedForum) = actions.launch("pin-${forum.id}") {
         runCatching { repository.unpin(forum.id) }.onFailure { messages.showError(R.string.toast_unpin_forum_failed, it) }
+    }
+
+    /** Deletes the visit to [forum] from the history, which the recent forums come from, with the way to put it back. */
+    fun forgetVisit(forum: VisitedForum) = actions.launch("forget-${forum.visitId}") {
+        runCatching { history.delete(listOf(forum.visitId)) }
+            .onSuccess { deleted ->
+                viewModelScope.launch {
+                    if (messages.ask(R.string.delete_history_success, R.string.button_undo)) history.restore(deleted)
+                }
+            }
+            .onFailure { messages.showError(R.string.delete_history_failure, it) }
     }
 
     fun unfollow(forum: FollowedForum) = actions.launch("unfollow-${forum.id}") {

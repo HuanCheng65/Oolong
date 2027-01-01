@@ -47,7 +47,7 @@ class HomeRepository @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     val visitedForums: Flow<List<VisitedForum>> = historyOwner.uid.flatMapLatest { uid ->
         historyDao.latest(uid, HistoryEntity.TYPE_FORUM, VISITED_LIMIT).map { entries ->
-            entries.map { VisitedForum(name = it.data, title = it.title, avatar = it.avatar.orEmpty()) }
+            entries.map { VisitedForum(name = it.data, title = it.title, avatar = it.avatar.orEmpty(), visitId = it.id) }
         }
     }
 

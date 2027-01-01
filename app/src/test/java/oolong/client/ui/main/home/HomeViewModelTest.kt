@@ -12,6 +12,8 @@ import oolong.client.arch.LoadStatus
 import oolong.client.arch.MessageController
 import oolong.client.arch.query.QueryState
 import oolong.client.data.forum.HomeRepository
+import oolong.client.data.history.DeletedHistory
+import oolong.client.data.history.HistoryRepository
 import oolong.client.model.FollowedForum
 import oolong.client.model.VisitedForum
 import oolong.client.testing.MainDispatcherRule
@@ -37,7 +39,9 @@ class HomeViewModelTest {
         every { this@mockk.account } returns this@HomeViewModelTest.account
         every { followedForums(any()) } returns followed
     }
+    private val history = mockk<HistoryRepository>(relaxed = true)
     private val shown = mutableListOf<Int>()
+    private var undoes = false
 
     private fun forum(id: Long) = FollowedForum(id, "吧$id", "", level = 1, signedIn = false)
 
@@ -47,9 +51,15 @@ class HomeViewModelTest {
 
     private fun createViewModel() = HomeViewModel(
         repository = repository,
+        history = history,
         messages = object : MessageController {
             override fun show(message: Int, vararg args: Any) {
                 shown += message
+            }
+
+            override suspend fun ask(message: Int, action: Int, vararg args: Any): Boolean {
+                shown += message
+                return undoes
             }
         },
     )
@@ -69,6 +79,23 @@ class HomeViewModelTest {
         assertEquals(listOf("吧9"), state.visited.map { it.name })
         assertEquals(LoadStatus.Idle, state.load)
         assertTrue(state.loggedIn)
+    }
+
+    @Test
+    fun `deletes the visit to a forum and puts it back when undone`() = runTest {
+        val deleted = mockk<DeletedHistory>()
+        coEvery { history.delete(listOf(7L)) } returns deleted
+        val viewModel = createViewModel()
+
+        viewModel.forgetVisit(VisitedForum("吧9", "吧9吧", "", visitId = 7))
+        runCurrent()
+        assertEquals(listOf(R.string.delete_history_success), shown)
+        coVerify(exactly = 0) { history.restore(any()) }
+
+        undoes = true
+        viewModel.forgetVisit(VisitedForum("吧9", "吧9吧", "", visitId = 7))
+        runCurrent()
+        coVerify(exactly = 1) { history.restore(deleted) }
     }
 
     @Test

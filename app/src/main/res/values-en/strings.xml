@@ -569,6 +569,7 @@
     <string name="delete_store_success">Removed from Saved</string>
     <string name="delete_store_failure">Couldn\'t remove from Saved: %s</string>
     <string name="delete_history_failure">Couldn\'t delete history: %s</string>
+    <string name="title_delete_visit">Delete from history</string>
     <string name="delete_history_success">History deleted</string>
     <string name="error_tip">Couldn\'t load</string>
     <string name="insert_emotions">Insert emoticon</string>

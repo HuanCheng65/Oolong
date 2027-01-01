@@ -19,4 +19,6 @@ data class VisitedForum(
     /** How the visit was titled, the forum's name followed by 吧. */
     val title: String,
     val avatar: String,
+    /** The visit's id in the history. */
+    val visitId: Long = 0,
 )

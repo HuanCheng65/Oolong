@@ -87,7 +87,7 @@ class HomeRepositoryTest {
         database.historyDao().visit(HistoryEntity(type = HistoryEntity.TYPE_FORUM, data = "新吧", title = "新吧吧", avatar = "a"), timestamp = 3)
 
         assertEquals(
-            listOf(VisitedForum("新吧", "新吧吧", "a"), VisitedForum("旧吧", "旧吧吧", "")),
+            listOf(VisitedForum("新吧", "新吧吧", "a", visitId = 3), VisitedForum("旧吧", "旧吧吧", "", visitId = 1)),
             repository.visitedForums.first(),
         )
     }

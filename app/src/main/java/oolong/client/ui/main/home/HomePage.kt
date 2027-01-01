@@ -74,6 +74,7 @@ import oolong.client.data.settings.rememberSettings
 import oolong.client.data.settings.settingAsState
 import oolong.client.media.ImageUtil
 import oolong.client.model.FollowedForum
+import oolong.client.model.VisitedForum
 import oolong.client.navigation.ForumKey
 import oolong.client.navigation.LocalNavigator
 import oolong.client.navigation.LoginKey
@@ -446,6 +447,7 @@ sealed interface HomeEvent {
     /** The sign-in button is done showing that the signing is over. */
     data object SignDoneShown : HomeEvent
     data class OpenForum(val name: String) : HomeEvent
+    data class ForgetVisit(val forum: VisitedForum) : HomeEvent
     data class Pin(val forum: FollowedForum) : HomeEvent
     data class Unpin(val forum: FollowedForum) : HomeEvent
 
@@ -510,6 +512,7 @@ fun HomePage(
                 HomeEvent.OneKeySign -> TiebaUtil.startSign(context)
                 HomeEvent.SignDoneShown -> SignProgress.clear()
                 is HomeEvent.OpenForum -> navigator.navigate(ForumKey(event.name))
+                is HomeEvent.ForgetVisit -> viewModel.forgetVisit(event.forum)
                 is HomeEvent.Pin -> viewModel.pin(event.forum)
                 is HomeEvent.Unpin -> viewModel.unpin(event.forum)
                 is HomeEvent.Unfollow -> {
@@ -685,6 +688,7 @@ fun HomeScreen(
                                 // Five to a row, four once their names are larger than the bars allow
                                 columns = if (LocalTextScale.current > TextScale.ChromeMax) 4 else 5,
                                 onOpen = { onEvent(HomeEvent.OpenForum(it.name)) },
+                                onForget = { onEvent(HomeEvent.ForgetVisit(it)) },
                             )
                         }
                     }

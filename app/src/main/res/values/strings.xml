@@ -556,6 +556,7 @@
     <string name="delete_store_success">已取消收藏</string>
     <string name="delete_store_failure">无法取消收藏：%s</string>
     <string name="delete_history_failure">无法删除浏览记录：%s</string>
+    <string name="title_delete_visit">删除浏览记录</string>
     <string name="delete_history_success">已删除浏览记录</string>
     <string name="error_tip">无法加载</string>
     <string name="insert_emotions">插入表情</string>
