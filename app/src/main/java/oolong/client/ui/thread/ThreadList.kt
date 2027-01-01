@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -66,6 +67,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import oolong.client.R
@@ -369,8 +371,8 @@ private fun FirstPost(
 }
 
 /**
- * The reply count, and how the replies are shown: newest first or not, and all posts or the thread
- * author's only. It is content and scrolls away; once it is under the bar, the bar's switches
+ * The reply count, and how the replies are shown: the orders side by side, a tap from each other,
+ * and a switch for the thread author's posts only, the one the bar has. It is content and scrolls away; once it is under the bar, the bar's switches
  * ([ThreadFilterSwitches]) stand in for it.
  */
 @Composable
@@ -392,66 +394,77 @@ internal fun ThreadHeader(
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 color = ExtendedTheme.colors.text,
+                // Short of room, as in large text, the number goes under the word rather than being cut
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
             )
-            Spacer(modifier = Modifier.weight(1f))
             // Controls, so their text grows only as far as the bars' does, leaving the count its room
             CapTextScale {
-                SortButton(
-                    query = state.query,
-                    hasPick = state.hasPick,
-                    onEvent = onEvent,
-                    modifier = Modifier.padding(end = 8.dp),
-                )
+                val sorts = sortsFor(state.query, state.hasPick)
                 SegmentedControl(
-                    options = persistentListOf(stringResource(R.string.text_all), stringResource(R.string.title_see_lz)),
-                    selected = if (state.query.seeLz) 1 else 0,
-                    onSelect = { onEvent(ThreadEvent.SetSeeLz(it == 1)) },
-                    // Both options as wide as the wider one
-                    modifier = Modifier.width(IntrinsicSize.Max),
+                    options = sorts.map { stringResource(it.title) }.toImmutableList(),
+                    selected = sorts.indexOf(state.query.sort).coerceAtLeast(0),
+                    onSelect = { onEvent(ThreadEvent.SetSort(sorts[it])) },
+                    // All the options as wide as the widest, and wide enough to tap
+                    modifier = Modifier.widthIn(min = SortWidth * sorts.size).width(IntrinsicSize.Max),
                 )
+                Spacer(modifier = Modifier.width(8.dp))
+                SeeLzSwitch(seeLz = state.query.seeLz, onEvent = onEvent)
             }
         }
     }
 }
 
-/**
- * The header's order button, opening the orders to pick from: as tall as the switch beside it,
- * its track darker while the replies aren't oldest first.
- */
+/** The header's switch for the thread author's posts only: as tall as the orders beside it, dark while on. */
 @Composable
-private fun SortButton(query: ThreadQuery, hasPick: Boolean, onEvent: (ThreadEvent) -> Unit, modifier: Modifier = Modifier) {
+private fun SeeLzSwitch(seeLz: Boolean, onEvent: (ThreadEvent) -> Unit) {
     val colors = ExtendedTheme.colors
-    val turned = query.sort != ThreadSort.OldestFirst
-    val track by animateColorAsState(if (turned) colors.text.copy(alpha = 0.12f) else colors.chip, Motion.snap(), label = "sortTrack")
-    val tint by animateColorAsState(if (turned) colors.text else colors.textSecondary, Motion.snap(), label = "sortTint")
-    val items = sortMenuItems(query, hasPick, onEvent)
+    val track by animateColorAsState(if (seeLz) colors.text else colors.chip, Motion.snap(), label = "lzTrack")
     val interaction = remember { MutableInteractionSource() }
-    Box(
-        modifier = modifier
+    FilterSwitch(
+        checked = seeLz,
+        label = stringResource(R.string.title_see_lz),
+        notice = stringResource(if (seeLz) R.string.toast_all_posts else R.string.title_see_lz),
+        onToggle = { onEvent(ThreadEvent.SetSeeLz(!seeLz)) },
+        interactionSource = interaction,
+        modifier = Modifier
             .pressScale(interaction)
-            .size(SortButtonSize)
-            .clip(CircleShape)
-            .background(track)
-            .clickMenu(items = items, indication = PressFeedback.overlay(CircleShape), interactionSource = interaction)
-            .sortSemantics(query.sort),
-        contentAlignment = Alignment.Center,
+            .size(HeaderSwitchSize)
+            .background(track, CircleShape),
     ) {
-        SortIcon(sort = query.sort, tint = tint)
+        SeeLzIcon(seeLz)
     }
 }
 
-private val SortButtonSize = 38.dp
+/** The [SeeLzSwitch]'s icon, its letters cut out of a filled box while [on], over the switch's dark round. */
+@Composable
+private fun SeeLzIcon(on: Boolean) {
+    val colors = ExtendedTheme.colors
+    // The page's own colour; on the translucent theme, which has none, that of an opaque surface
+    val page = if (colors.background.alpha < 1f) colors.sheet else colors.background
+    // The icon turns with the round behind it, rather than flipping before it has faded in
+    val box by animateColorAsState(if (on) page else colors.textSecondary, Motion.snap(), label = "lzBox")
+    val letters by animateColorAsState(if (on) colors.text else colors.textSecondary, Motion.snap(), label = "lzLetters")
+    Box(contentAlignment = Alignment.Center) {
+        ToggleIcon(checked = on, on = LzIcon.BoxFill, off = LzIcon.Box, contentDescription = null, tint = box)
+        Icon(LzIcon.Letters, contentDescription = null, tint = letters)
+    }
+}
 
-/**
- * The orders the replies can take, the one they're in checked; a saved copy has no server's pick,
- * nor do the threads that lack one.
- */
+private val HeaderSwitchSize = 38.dp
+
+/** The least width of an order in the header. */
+private val SortWidth = 54.dp
+
+/** The orders the replies can take; a saved copy has no server's pick, nor do the threads that lack one. */
+private fun sortsFor(query: ThreadQuery, hasPick: Boolean): List<ThreadSort> =
+    if (query.offline || !hasPick) MenuSorts - ThreadSort.Hottest else MenuSorts
+
+/** The orders the replies can take ([sortsFor]), the one they're in checked. */
 @Composable
 internal fun sortMenuItems(query: ThreadQuery, hasPick: Boolean, onEvent: (ThreadEvent) -> Unit): () -> List<ContextMenuItem> {
     val names = ThreadSort.entries.associateWith { stringResource(it.title) }
     return {
-        val sorts = if (query.offline || !hasPick) MenuSorts - ThreadSort.Hottest else MenuSorts
-        choiceMenuItems(sorts.map { it to names.getValue(it) }, query.sort) { onEvent(ThreadEvent.SetSort(it)) }
+        choiceMenuItems(sortsFor(query, hasPick).map { it to names.getValue(it) }, query.sort) { onEvent(ThreadEvent.SetSort(it)) }
     }
 }
 
@@ -646,13 +659,7 @@ internal fun ThreadFilterSwitches(
                 notice = stringResource(if (seeLz) R.string.toast_all_posts else R.string.title_see_lz),
                 onToggle = { onEvent(ThreadEvent.SetSeeLz(!seeLz)) },
             ) { on ->
-                // The icon turns with the round behind it, rather than flipping before it has faded in
-                val boxTint by animateColorAsState(if (on) pill else colors.textSecondary, Motion.snap(), label = "lzBox")
-                val lettersTint by animateColorAsState(if (on) colors.text else colors.textSecondary, Motion.snap(), label = "lzLetters")
-                Box(contentAlignment = Alignment.Center) {
-                    ToggleIcon(checked = on, on = LzIcon.BoxFill, off = LzIcon.Box, contentDescription = null, tint = boxTint)
-                    Icon(LzIcon.Letters, contentDescription = null, tint = lettersTint)
-                }
+                SeeLzIcon(on)
             }
         }
     }
@@ -698,6 +705,7 @@ private fun FilterSwitch(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    interactionSource: MutableInteractionSource? = null,
     content: @Composable () -> Unit,
 ) {
     val context = LocalContext.current
@@ -707,7 +715,7 @@ private fun FilterSwitch(
             .clip(CircleShape)
             .combinedClickable(
                 enabled = enabled,
-                interactionSource = null,
+                interactionSource = interactionSource,
                 // On the bar's glass, which answers the press
                 indication = if (pressedByGlass()) null else PressFeedback.overlay(CircleShape),
                 onClickLabel = label,

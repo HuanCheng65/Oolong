@@ -47,8 +47,8 @@
     <string name="text_loading">Loading…</string>
     <string name="title_sort">Order</string>
     <string name="sort_hottest">Top</string>
-    <string name="sort_oldest_first">Oldest first</string>
-    <string name="sort_newest_first">Newest first</string>
+    <string name="sort_oldest_first">Oldest</string>
+    <string name="sort_newest_first">Newest</string>
     <string name="title_see_lz">OP only</string>
     <string name="title_collect_on">Unsave</string>
     <string name="title_reply">Reply</string>
