@@ -128,11 +128,27 @@ object EmoticonManager {
             emoticonMapping.putAll(emoticonCache.mapping)
         }
         // Index already-downloaded emoticon files once on IO so composition never calls File.exists()
-        indexEmoticonDir(getEmoticonCacheDir())
+        keepCachedEmoticons()
         indexEmoticonDir(getEmoticonDir())
         if (changed) updateCache()
         coroutineScope.launch {
             runCatching { fetchEmoticons(context) }
+        }
+    }
+
+    /**
+     * Moves emoticons downloaded into the cache, before they were kept, in with the app's files:
+     * the system and the user clear the cache while the app runs, and what was shown from it is gone.
+     */
+    private fun keepCachedEmoticons() {
+        val dir = getEmoticonDir()
+        getEmoticonCacheDir().listFiles()?.forEach { file ->
+            if (!file.isFile || !file.name.endsWith(".png")) return@forEach
+            val kept = File(dir, file.name)
+            runCatching {
+                if (!kept.exists()) file.copyTo(kept)
+                file.delete()
+            }
         }
     }
 
@@ -256,7 +272,11 @@ object EmoticonManager {
             return AppCompatResources.getDrawable(context, resId)?.also { drawableCache[id] = it }
         }
         val emoticonFile = downloadedFiles[id] ?: getEmoticonFile(id).takeIf { it.exists() }?.also { downloadedFiles[id] = it } ?: return null
-        val bitmap = emoticonFile.inputStream().use { BitmapFactory.decodeStream(it) } ?: return null
+        // Gone since it was indexed, it is left out until it is downloaded again
+        val bitmap = runCatching { emoticonFile.inputStream().use { BitmapFactory.decodeStream(it) } }.getOrNull() ?: run {
+            downloadedFiles.remove(id, emoticonFile)
+            return null
+        }
         return BitmapDrawable(getContext().resources, bitmap).also { drawableCache[id] = it }
     }
 
