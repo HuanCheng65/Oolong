@@ -320,7 +320,9 @@ private class PeekBackHandler(
                     shown = target
                     velocity = 0f
                 }
-                peek.amount = shown
+                // Turned round at speed the spring passes its target a little, and past either end
+                // there is no peek: the transition it stands for doesn't take less than none of it
+                peek.amount = shown.coerceIn(0f, 1f)
                 if (shown == target && velocity == 0f) break
             }
             onArrived().also { onArrived = {} }
