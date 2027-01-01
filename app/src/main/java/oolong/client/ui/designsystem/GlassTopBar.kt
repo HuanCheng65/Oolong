@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -182,6 +183,8 @@ internal val LocalGlassTopBarEdge = staticCompositionLocalOf<GlassTopBarEdge?> {
  * such as a forum's own colour on its page.
  * @param glassButtons keeps the buttons on glass at the top of the page too, for a page whose
  * content never comes under the bar, where they would otherwise always be bare.
+ * @param scrollToTop what a double tap does where the bar is over content that doesn't report its
+ * scroll with [pageScroll]; by default the page's content goes to its top.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -196,6 +199,7 @@ fun GlassTopBar(
     pinnedOffset: () -> Int = { 0 },
     wash: Color = Color.Unspecified,
     glassButtons: Boolean = false,
+    scrollToTop: (suspend () -> Unit)? = null,
     pinnedContent: (@Composable ColumnScope.() -> Unit)? = null,
     // Last, so a trailing lambda passes the bar's rows, which the content is padded for
     content: (@Composable ColumnScope.() -> Unit)? = null,
@@ -203,6 +207,7 @@ fun GlassTopBar(
     val coroutineScope = rememberCoroutineScope()
     val largeTitle = LocalLargeTitle.current
     val scrollEdge = LocalPageScroll.current
+    val toTop by rememberUpdatedState(scrollToTop ?: scrollEdge?.let { it::scrollToTop })
     val largeTitleProgress = largeTitle?.let { rememberScrollProgress(0f..it.height.toFloat(), snapping = true) }
     val statusBar = WindowInsets.statusBars.union(WindowInsets.captionBar).union(WindowInsets.displayCutout)
     // A classic bar is a band, its buttons bare on it
@@ -257,7 +262,7 @@ fun GlassTopBar(
                         .layoutId(TopBarLayer.Foreground)
                         // Double-tapping the bar scrolls the page to its top: a touch shortcut only, so
                         // screen readers don't take the whole bar for a button that does nothing
-                        .pointerInput(scrollEdge) { detectTapGestures(onDoubleTap = { coroutineScope.launch { scrollEdge?.scrollToTop() } }) }
+                        .pointerInput(Unit) { detectTapGestures(onDoubleTap = { coroutineScope.launch { toTop?.invoke() } }) }
                         .windowInsetsPadding(
                             statusBar.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
                         )

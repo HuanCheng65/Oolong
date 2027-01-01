@@ -20,11 +20,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -59,6 +60,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -93,8 +95,11 @@ import androidx.core.view.WindowCompat
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -142,6 +147,7 @@ import oolong.core.designsystem.theme.Motion
 import oolong.core.designsystem.theme.SmoothCornerShape
 import oolong.core.designsystem.theme.TextStyles
 import kotlin.coroutines.resume
+import kotlin.math.roundToInt
 import android.graphics.Rect as AndroidRect
 
 /**
@@ -200,6 +206,7 @@ internal fun WebPageScaffold(
     val askDownload = rememberDownloadAsk()
     // Immersive: how far the page has pushed the bar up, going up after it
     var consumedInset by remember { mutableIntStateOf(0) }
+    val scope = rememberCoroutineScope()
     var insetPx by remember { mutableIntStateOf(0) }
     var pageScrollY by remember { mutableIntStateOf(0) }
     // The colour along the page's top, which the status bar and the bar lie on, so they and the
@@ -229,6 +236,7 @@ internal fun WebPageScaffold(
         topBar = {
             GlassTopBar(
                 glassButtons = true,
+                scrollToTop = { state.webView?.scrollToTop() },
                 hiddenFraction = { if (insetPx > 0) consumedInset.toFloat() / insetPx else 0f },
                 title = {
                     var bounds by remember { mutableStateOf(Rect.Zero) }
@@ -237,6 +245,7 @@ internal fun WebPageScaffold(
                         url = currentUrl,
                         fill = fill,
                         modifier = Modifier.onGloballyPositioned { bounds = it.boundsInWindow() },
+                        onDoubleClick = { scope.launch { state.webView?.scrollToTop() } },
                         onClick = {
                             val items = menuItems()
                             if (menus != null && items.isNotEmpty()) menus.show(items, anchor = bounds)
@@ -478,6 +487,29 @@ private fun rememberLoadProgress(state: WebViewState): LoadProgress {
     return progress
 }
 
+/**
+ * Takes the page back to its top, with the bar it pushed up. From far down it sets off a few screens
+ * from the top, as lists do; a finger scrolling the page meanwhile has it.
+ */
+private suspend fun android.webkit.WebView.scrollToTop() {
+    (this as? InsetWebView)?.showInset()
+    var last = scrollY.coerceAtMost(height * TopScreens)
+    if (last <= 0) return
+    scrollTo(scrollX, last)
+    try {
+        animate(last.toFloat(), 0f, animationSpec = Motion.settle()) { value, _ ->
+            if (scrollY != last) throw CancellationException("Scrolled by hand")
+            last = value.roundToInt().coerceAtLeast(0)
+            scrollTo(scrollX, last)
+        }
+    } catch (e: CancellationException) {
+        currentCoroutineContext().ensureActive()
+    }
+}
+
+/** How many screens of a page are scrolled through at most on the way to its top. */
+private const val TopScreens = 3
+
 /** Loads quicker than this show no progress, so a fast page doesn't flash it. */
 private const val ProgressDelay = 200L
 
@@ -485,13 +517,15 @@ private const val ProgressDelay = 200L
  * The page's title and, under it, the site it is on, in a capsule that fills from its start as the
  * page loads. The domain loses its start rather than its end when it is too long, as its end names
  * the site; a page over plain HTTP is marked as not secure. Until the page gives a title, the
- * domain stands alone in its place. Tapping it opens the page's menu.
+ * domain stands alone in its place. Tapping it opens the page's menu, and double-tapping it goes
+ * to the page's top, as on any bar: it takes up most of this one.
  */
 @Composable
 private fun AddressCapsule(
     title: String,
     url: String?,
     fill: LoadProgress,
+    onDoubleClick: () -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -519,7 +553,7 @@ private fun AddressCapsule(
                 }
             }
             // The glass answers the press
-            .clickable(interactionSource = null, indication = null, onClick = onClick)
+            .combinedClickable(interactionSource = null, indication = null, onDoubleClick = onDoubleClick, onClick = onClick)
             .padding(horizontal = 18.dp),
         verticalArrangement = Arrangement.Center,
     ) {

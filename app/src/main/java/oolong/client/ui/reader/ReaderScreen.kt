@@ -376,6 +376,7 @@ private fun ReaderContent(
                             }
                         },
                         navigationIcon = { BackNavigationIcon(onBackPressed = onBack) },
+                        scrollToTop = { listState.animateScrollToItem(0) },
                     )
                 }
                 AnimatedVisibility(

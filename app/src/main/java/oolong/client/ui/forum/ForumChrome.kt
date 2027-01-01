@@ -29,6 +29,7 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -160,18 +161,24 @@ internal fun ForumHeader(
 
 /**
  * The forum's avatar and name in the bar. Each is drawn at its place in the header ([ForumHeader])
- * until it scrolls up into the bar's row, and docks there as it does. Tapping them opens the
- * forum's details.
+ * until it scrolls up into the bar's row, and docks there as it does. Tapping them in the header
+ * opens the forum's details. Docked they are the bar's title and no button: a double tap on them
+ * goes to the top, as on the rest of the bar, and the bar's menu has the details.
  */
 @Composable
 internal fun ForumBarTitle(forum: ForumDetail, onEvent: (ForumEvent) -> Unit) {
     val avatarDock = rememberScrollProgress(ForumAvatarAnchor)
     val nameDock = rememberScrollProgress(ForumNameAnchor)
-    val openDetail = Modifier.clickable(
-        interactionSource = null,
-        indication = PressFeedback.overlay(SmoothCornerShape(6.dp)),
-        onClick = { onEvent(ForumEvent.OpenDetail) },
-    )
+    val docked by remember(nameDock) { derivedStateOf { nameDock.value >= 1f } }
+    val openDetail = if (docked) {
+        Modifier
+    } else {
+        Modifier.clickable(
+            interactionSource = null,
+            indication = PressFeedback.overlay(SmoothCornerShape(6.dp)),
+            onClick = { onEvent(ForumEvent.OpenDetail) },
+        )
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Avatar(
             data = forum.avatar,
